@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}Cotação #{{ cotacao.pk }} — {{ cotacao.descricao }}{% endblock %}
+
+{# Bootstrap CSS carregado apenas nesta página (JS já vem do base.html) #}
+{% block extra_head %}
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous">
+<style>
+  /* Preserva padding do wrapper herdado de base.html quando Bootstrap é carregado */
+  .container { padding-top: 1.5rem; padding-bottom: 3rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Cabeçalho da cotação ─────────────────────────────────────────────────── #}
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="mb-0">{{ cotacao.descricao }}</h2>
+    <small class="text-muted">#{{ cotacao.pk }} &middot; {{ cotacao.data_cotacao }}</small>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'compras:item_novo' cotacao_pk=cotacao.pk %}" class="btn btn-primary btn-sm">
+      + Adicionar Item
+    </a>
+    <form method="post" action="{% url 'compras:cotacao_processar' pk=cotacao.pk %}" style="margin:0">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-success btn-sm">&#9654; Processar Cotação</button>
+    </form>
+    <a href="{% url 'compras:cotacao_lista' %}" class="btn btn-outline-secondary btn-sm">
+      &larr; Voltar
+    </a>
+  </div>
+</div>
+
+{% if consolidacao %}
+
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+{# BLOCO 1 — CARD EXECUTIVO                                                    #}
+{# Fornecedor vencedor + totais + economia. Fonte: consolidacao.               #}
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+<div class="card border-success mb-4">
+  <div class="card-header bg-success bg-opacity-10 fw-semibold text-success-emphasis">
+    Fornecedor Vencedor da Cotação
+  </div>
+  <div class="card-body">
+    <div class="row g-3 text-center text-md-start">
+
+      {# Fornecedor vencedor #}
+      <div class="col-md-3">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">
+          Fornecedor Vencedor
+        </p>
+        <p class="fw-bold fs-5 text-success mb-0">
+          {{ consolidacao.fornecedor_vencedor.nome }}
+        </p>
+        <small class="text-muted">Score médio:
+          {{ consolidacao.fornecedor_vencedor.score_medio|floatformat:1 }}
+        </small>
+      </div>
+
+      {# Total consolidado do vencedor #}
+      <div class="col-md-3">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">
+          Total Consolidado
+        </p>
+        <p class="fw-bold fs-5 text-success mb-0">
+          R$ {{ consolidacao.fornecedor_vencedor.total_desembolso|floatformat:2 }}
+        </p>
+        <small class="text-muted">
+          Vitórias por produto: {{ consolidacao.fornecedor_vencedor.vitorias }}
+        </small>
+      </div>
+
+      {# Economia potencial total #}
+      <div class="col-md-3">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">
+          Economia Potencial Total
+        </p>
+        <p class="fw-bold fs-5 text-success mb-0">
+          R$ {{ consolidacao.economia_total|floatformat:2 }}
+        </p>
+        <small class="text-muted">Melhor vs. pior por produto</small>
+      </div>
+
+      {# Percentual de economia #}
+      <div class="col-md-3">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">
+          Percentual de Economia
+        </p>
+        <p class="fw-bold fs-5 text-success mb-0">
+          {{ consolidacao.economia_percentual|floatformat:1 }}%
+        </p>
+        <small class="text-muted">Vs. comprar tudo do pior fornecedor</small>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+{# BLOCO 2 — RANKING GERAL                                                     #}
+{# Tabela consolidada por fornecedor, ordenada por total_desembolso crescente. #}
+{# Fonte: consolidacao.ranking_fornecedores (usa chave "nome").                #}
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+<h5 class="mb-1 mt-2">Ranking Geral</h5>
+<p class="text-muted small mb-2">
+  Classificação pelo total desembolsado considerando todos os itens desta cotação.
+  Score médio calculado sobre os itens processados (100 = melhor desembolso por produto).
+</p>
+
+<div class="table-responsive mb-4">
+  <table class="table table-bordered table-hover table-sm align-middle">
+    <thead class="table-light">
+      <tr>
+        <th style="width:2.5rem">#</th>
+        <th>Fornecedor</th>
+        <th class="text-end">Total Desembolso</th>
+        <th class="text-end">Score Médio</th>
+        <th class="text-center">Vitórias</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in consolidacao.ranking_fornecedores %}
+      <tr {% if r.melhor %}class="table-success"{% endif %}>
+        <td class="text-center fw-semibold text-muted">{{ forloop.counter }}</td>
+        <td>
+          {{ r.nome }}
+          {% if r.melhor %}
+          <span class="badge bg-success ms-1">Melhor da Cotação</span>
+          {% endif %}
+        </td>
+        <td class="text-end font-monospace">
+          R$ {{ r.total_desembolso|floatformat:2 }}
+        </td>
+        <td class="text-end">
+          <span {% if r.melhor %}class="fw-bold text-success"{% endif %}>
+            {{ r.score_medio|floatformat:2 }}
+          </span>
+        </td>
+        <td class="text-center">
+          {% if r.vitorias %}
+          <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+            {{ r.vitorias }}
+          </span>
+          {% else %}
+          <span class="text-muted">0</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+{# BLOCO 4 — IMPACTO TRIBUTÁRIO POR PRODUTO                                    #}
+{# Tabela com métricas fiscais por produto (cenário melhor fornecedor).        #}
+{# Fonte: tributario.produtos                                                  #}
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+{% if tributario %}
+<h5 class="mb-1 mt-2">Impacto Tributário por Produto</h5>
+<p class="text-muted small mb-2">
+  Valores calculados com base no melhor fornecedor de cada produto.
+  A coluna <strong>% Tributário</strong> indica a fatia da economia explicada por diferenças na carga fiscal.
+</p>
+
+<div class="table-responsive mb-4">
+  <table class="table table-bordered table-hover table-sm align-middle">
+    <thead class="table-light">
+      <tr>
+        <th>Produto</th>
+        <th class="text-end">Preço Base Total</th>
+        <th class="text-end">Crédito Fiscal</th>
+        <th class="text-end">Imp. N. Rec.</th>
+        <th class="text-end">Economia Total</th>
+        <th class="text-end">Econ. Tributária</th>
+        <th class="text-center">% Tributário</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in tributario.produtos %}
+      <tr>
+        <td>
+          <span class="text-muted font-monospace small me-1">{{ p.codigo_erp }}</span>
+          {{ p.produto }}
+        </td>
+        <td class="text-end font-monospace small">R$ {{ p.preco_base_total|floatformat:2 }}</td>
+        <td class="text-end font-monospace small text-success">
+          {% if p.credito_total > 0 %}R$ {{ p.credito_total|floatformat:2 }}{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td class="text-end font-monospace small text-danger">
+          {% if p.imposto_nao_recuperavel_total > 0 %}R$ {{ p.imposto_nao_recuperavel_total|floatformat:2 }}{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td class="text-end font-monospace small">
+          {% if p.economia_total_produto > 0 %}R$ {{ p.economia_total_produto|floatformat:2 }}{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td class="text-end font-monospace small">
+          {% if p.economia_tributaria_produto > 0 %}R$ {{ p.economia_tributaria_produto|floatformat:2 }}{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td class="text-center">
+          {% if p.percentual_tributario > 0 %}
+          <span class="badge
+            {% if p.percentual_tributario >= 50 %}bg-primary{% elif p.percentual_tributario >= 20 %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+            {{ p.percentual_tributario|floatformat:1 }}%
+          </span>
+          {% else %}
+          <span class="text-muted small">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+{# BLOCO 5 — IMPACTO TRIBUTÁRIO CONSOLIDADO                                    #}
+{# Card com totais fiscais + insight textual automático.                       #}
+{# Fonte: tributario.consolidado                                               #}
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+<div class="card border-primary mb-4">
+  <div class="card-header bg-primary bg-opacity-10 fw-semibold text-primary-emphasis">
+    Impacto Tributário Consolidado
+  </div>
+  <div class="card-body">
+    <div class="row g-3 text-center text-md-start mb-3">
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Preço Base Total</p>
+        <p class="fw-semibold mb-0 font-monospace">
+          R$ {{ tributario.consolidado.total_preco_base|floatformat:2 }}
+        </p>
+        <small class="text-muted">Σ preço × qtd (melhor forn.)</small>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Crédito Estimado</p>
+        <p class="fw-semibold mb-0 font-monospace text-success">
+          R$ {{ tributario.consolidado.total_credito_estimado|floatformat:2 }}
+        </p>
+        <small class="text-muted">Crédito fiscal recuperável</small>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Imp. N. Recuperável</p>
+        <p class="fw-semibold mb-0 font-monospace text-danger">
+          R$ {{ tributario.consolidado.total_imposto_nao_recuperavel|floatformat:2 }}
+        </p>
+        <small class="text-muted">Carga fiscal não recuperada</small>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Economia Total</p>
+        <p class="fw-semibold mb-0 font-monospace">
+          R$ {{ tributario.consolidado.economia_total|floatformat:2 }}
+        </p>
+        <small class="text-muted">Melhor vs. pior por produto</small>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Econ. Tributária</p>
+        <p class="fw-semibold mb-0 font-monospace text-primary">
+          R$ {{ tributario.consolidado.economia_tributaria_total|floatformat:2 }}
+        </p>
+        <small class="text-muted">Parcela fiscal da economia</small>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Eficiência Tributária</p>
+        <p class="fw-bold fs-5 mb-0
+          {% if tributario.consolidado.percentual_tributario_global >= 50 %}text-primary
+          {% elif tributario.consolidado.percentual_tributario_global >= 20 %}text-info
+          {% else %}text-secondary{% endif %}">
+          {{ tributario.consolidado.percentual_tributario_global|floatformat:1 }}%
+        </p>
+        <small class="text-muted">Da economia é fiscal</small>
+      </div>
+
+    </div>
+
+    {# Insight textual automático #}
+    <div class="alert alert-primary mb-0 py-2 px-3" role="alert">
+      <strong>Insight Tributário:</strong>
+      {% if tributario.consolidado.percentual_tributario_global > 0 %}
+        <strong>{{ tributario.consolidado.percentual_tributario_global|floatformat:1 }}%</strong>
+        da economia desta cotação foi gerada por eficiência tributária —
+        escolhendo fornecedores com menor carga fiscal não recuperável.
+        {% if tributario.consolidado.percentual_tributario_global >= 50 %}
+        O <strong>fisco é o principal driver</strong> da competitividade de preços nesta cotação.
+        {% elif tributario.consolidado.percentual_tributario_global >= 20 %}
+        A tributação tem <strong>impacto relevante</strong> na formação de custo.
+        {% else %}
+        A diferença de preço nominal é o <strong>fator dominante</strong> nesta cotação.
+        {% endif %}
+      {% else %}
+        Todos os fornecedores apresentam carga fiscal equivalente nesta cotação.
+        A economia é integralmente explicada por diferenças de preço nominal.
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endif %}{# /tributario #}
+
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+{# BLOCO 3 — DETALHAMENTO POR PRODUTO                                          #}
+{# Accordion Bootstrap: um painel por produto, primeiro expandido por padrão. #}
+{# Fonte: resumo.produtos (accordion precisa de dados com select_related).     #}
+{# Ordenado por maior economia potencial — produtos mais relevantes primeiro.  #}
+{# ═══════════════════════════════════════════════════════════════════════════ #}
+<h5 class="mb-1 mt-2">Detalhamento por Produto</h5>
+<p class="text-muted small mb-3">
+  Produtos ordenados por economia potencial decrescente.
+  O fornecedor com menor desembolso por produto está destacado em verde.
+</p>
+
+<div class="accordion mb-4" id="accordion-produtos">
+  {% for p in resumo.produtos %}
+  <div class="accordion-item">
+
+    <h2 class="accordion-header">
+      <button class="accordion-button {% if not forloop.first %}collapsed{% endif %} py-2"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#produto-{{ forloop.counter }}"
+              aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}"
+              aria-controls="produto-{{ forloop.counter }}">
+        <span class="text-muted small font-monospace me-2">{{ p.codigo_erp }}</span>
+        <span class="me-auto">{{ p.produto }}</span>
+        {% if p.economia > 0 %}
+        <span class="badge bg-warning text-dark me-3" style="font-size:.75rem">
+          Economia: R$ {{ p.economia|floatformat:2 }}
+        </span>
+        {% endif %}
+      </button>
+    </h2>
+
+    <div id="produto-{{ forloop.counter }}"
+         class="accordion-collapse collapse {% if forloop.first %}show{% endif %}"
+         data-bs-parent="#accordion-produtos">
+      <div class="accordion-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Fornecedor</th>
+                <th class="text-end">Preço Unit.</th>
+                <th class="text-end">Qtd</th>
+                <th class="text-end">IVA Aplic.</th>
+                <th class="text-end">Crédito Est.</th>
+                <th class="text-end">Imp. N. Rec.</th>
+                <th class="text-end">Desemb. Unit.</th>
+                <th class="text-end">Desemb. Total</th>
+                <th class="text-center">Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in p.itens %}
+              <tr {% if forloop.first %}class="table-success"{% endif %}>
+                <td>
+                  {{ item.fornecedor }}
+                  {% if forloop.first %}
+                  <span class="badge bg-success ms-1" style="font-size:.7rem">Melhor</span>
+                  {% endif %}
+                </td>
+                <td class="text-end font-monospace small">{{ item.preco_unitario }}</td>
+                <td class="text-end small">{{ item.quantidade }}</td>
+                <td class="text-end text-muted small">
+                  {% if item.iva_aplicado %}{{ item.iva_aplicado|floatformat:4 }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end text-muted small">
+                  {% if item.credito_estimado %}{{ item.credito_estimado|floatformat:4 }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end text-muted small">
+                  {% if item.imposto_nao_recuperavel %}{{ item.imposto_nao_recuperavel|floatformat:4 }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end font-monospace small">
+                  {% if item.desembolso_unitario %}R$ {{ item.desembolso_unitario|floatformat:2 }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end font-monospace {% if forloop.first %}fw-bold text-success{% endif %}">
+                  {% if item.desembolso_total %}R$ {{ item.desembolso_total|floatformat:2 }}{% else %}—{% endif %}
+                </td>
+                <td class="text-center">
+                  {% if item.score %}
+                  <span class="{% if item.score == 100 %}fw-bold text-success{% endif %}">
+                    {{ item.score|floatformat:1 }}
+                  </span>
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+
+{# ── Cotação criada mas sem itens processados ─────────────────────────────── #}
+<div class="alert alert-info mt-3">
+  <strong>Cotação não processada.</strong><br>
+  Adicione itens usando o botão <strong>+ Adicionar Item</strong> e depois clique em
+  <strong>&#9654; Processar Cotação</strong> para visualizar a análise estratégica.
+</div>
+
+{% endif %}
+{% endblock %}

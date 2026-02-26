@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Supply Intel{% endblock %}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    /* ── Tabelas ────────────────────────────────────────────────────── */
+    table { border-collapse: collapse; width: 100%; background: #fff; }
+    th, td { border: 1px solid #dde1e7; padding: .5rem .75rem; text-align: left; }
+    th { background: #f0f0f0; font-size: .875rem; color: #444; }
+
+    /* ── Botões ─────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-block;
+      padding: .4rem .9rem;
+      background: #0066cc;
+      color: #fff;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      border-radius: 3px;
+      font-size: .875rem;
+    }
+    .btn-danger  { background: #cc3300; }
+    .btn-success { background: #228822; }
+    .btn:hover   { opacity: .88; }
+
+    /* ── Formulários ────────────────────────────────────────────────── */
+    label { display: block; margin-top: .75rem; font-weight: 600; font-size: .875rem; }
+    input, select { padding: .4rem .6rem; width: 100%; border: 1px solid #ccc; border-radius: 3px; font-size: .9rem; }
+
+    /* ── Mensagens flash ────────────────────────────────────────────── */
+    .messages { list-style: none; padding: 0; margin: 0 0 1rem; }
+    .messages li {
+      padding: .5rem .75rem;
+      margin-bottom: .4rem;
+      background: #dff0d8;
+      border: 1px solid #b2d8a8;
+      border-radius: 3px;
+      font-size: .875rem;
+    }
+    .messages li.error { background: #f8d7da; border-color: #f5c2c7; color: #842029; }
+
+    /* ── Score ──────────────────────────────────────────────────────── */
+    .score-best { font-weight: bold; color: #228822; }
+
+    /* ── Navbar ─────────────────────────────────────────────────────── */
+    .navbar {
+      background: #fff;
+      border-bottom: 1px solid #dde1e7;
+      padding: 0 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .navbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      gap: .75rem;
+    }
+    .navbar-brand {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #0066cc;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .navbar-links {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex: 1;
+      margin-left: 1.5rem;
+    }
+    .navbar-links a {
+      text-decoration: none;
+      color: #444;
+      font-size: .875rem;
+    }
+    .navbar-links a:hover { color: #0066cc; }
+    .navbar-right {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      font-size: .8rem;
+      color: #666;
+      white-space: nowrap;
+    }
+    .navbar-empresa { font-weight: 600; color: #333; }
+    .btn-logout {
+      background: none;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      padding: .3rem .65rem;
+      cursor: pointer;
+      font-size: .8rem;
+      color: #555;
+    }
+    .btn-logout:hover { background: #f0f0f0; border-color: #aaa; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+{% if user.is_authenticated %}
+<header class="navbar">
+  <div class="navbar-inner">
+    <a href="{% url 'compras:dashboard' %}" class="navbar-brand">Supply Intel</a>
+
+    <nav class="navbar-links">
+      <a href="{% url 'compras:dashboard' %}">Dashboard</a>
+      <a href="{% url 'compras:cotacao_lista' %}">Cotações</a>
+      <a href="{% url 'compras:upload_cotacao' %}">Upload em Lote</a>
+    </nav>
+
+    <div class="navbar-right">
+      {% if user.empresa %}
+      <span class="navbar-empresa">{{ user.empresa.razao_social }}</span>
+      {% endif %}
+      <span>{{ user.email }}</span>
+      <form method="post" action="{% url 'logout' %}" style="margin:0">
+        {% csrf_token %}
+        <button type="submit" class="btn-logout">Sair</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endif %}
+
+<div class="container">
+  {% if messages %}
+  <ul class="messages">
+    {% for msg in messages %}
+    <li class="{% if msg.tags %}{{ msg.tags }}{% endif %}">{{ msg }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% block content %}{% endblock %}
+</div>
+
+{% block extra_js %}{% endblock %}
+</body>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</html>

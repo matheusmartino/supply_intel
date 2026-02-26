@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Nova Cotação{% endblock %}
+{% block content %}
+<h2>Nova Cotação</h2>
+
+<form method="post">
+  {% csrf_token %}
+  {% for field in form %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% if field.errors %}
+      <ul>{% for e in field.errors %}<li style="color:red">{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endfor %}
+  <br>
+  <button type="submit" class="btn btn-success">Criar</button>
+  <a href="{% url 'compras:cotacao_lista' %}">Cancelar</a>
+</form>
+{% endblock %}

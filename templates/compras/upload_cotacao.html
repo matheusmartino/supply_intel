@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Upload de Planilha{% endblock %}
+{% block content %}
+<h2>Upload de Cotação em Lote</h2>
+
+<p>
+  Envie um arquivo <strong>CSV</strong> com as colunas:<br>
+  <code>codigo_erp, fornecedor_cnpj, preco_unitario, quantidade</code>
+</p>
+
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {% for field in form %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% if field.help_text %}<small style="color:#666">{{ field.help_text }}</small>{% endif %}
+    {% if field.errors %}
+      <ul>{% for e in field.errors %}<li style="color:red">{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endfor %}
+  <br>
+  <button type="submit" class="btn btn-success">Importar e Processar</button>
+  <a href="{% url 'compras:cotacao_lista' %}">Cancelar</a>
+</form>
+
+{% if resultado %}
+<hr>
+<h3>Resultado da Importação</h3>
+<table style="width:auto">
+  <tr><th>Total de linhas</th><td>{{ resultado.total_linhas }}</td></tr>
+  <tr><th>Itens criados</th><td>{{ resultado.itens_criados }}</td></tr>
+  <tr><th>Erros</th><td>{{ resultado.erros|length }}</td></tr>
+</table>
+
+{% if resultado.itens_criados > 0 %}
+<p style="color:#228822">
+  ✓ {{ resultado.itens_criados }} ite{{ resultado.itens_criados|pluralize:"m foi,ns foram" }} importado{{ resultado.itens_criados|pluralize }} e o motor financeiro foi executado.
+</p>
+{% endif %}
+
+{% if resultado.erros %}
+<h4>Erros por linha</h4>
+<table>
+  <thead>
+    <tr><th>Linha</th><th>Mensagem</th></tr>
+  </thead>
+  <tbody>
+    {% for erro in resultado.erros %}
+    <tr>
+      <td>{% if erro.linha %}{{ erro.linha }}{% else %}—{% endif %}</td>
+      <td style="color:#cc3300">{{ erro.mensagem }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endif %}
+{% endblock %}

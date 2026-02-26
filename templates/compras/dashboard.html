@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ request.user.empresa }}{% endblock %}
+
+{# ------------------------------------------------------------------ #}
+{# Dados de chart serializados de forma segura via json_script         #}
+{# Chart.js lê via document.getElementById(...).textContent            #}
+{# ------------------------------------------------------------------ #}
+{% block content %}
+{{ chart_economia|json_script:"data-chart-economia" }}
+{{ chart_fornecedores|json_script:"data-chart-fornecedores" }}
+{{ chart_evolucao|json_script:"data-chart-evolucao" }}
+
+<h2>Dashboard Executivo <small style="color:#888;font-size:.65em">{{ request.user.empresa }}</small></h2>
+
+{# ------------------------------------------------------------------ #}
+{# Cards de KPI                                                        #}
+{# ------------------------------------------------------------------ #}
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem">
+
+  <div style="border:1px solid #ccc;border-radius:4px;padding:1rem;background:#f9f9f9">
+    <div style="font-size:.8rem;color:#666;text-transform:uppercase;letter-spacing:.05em">Total de Cotações</div>
+    <div style="font-size:2rem;font-weight:bold;margin-top:.25rem">{{ resumo.total_cotacoes }}</div>
+  </div>
+
+  <div style="border:1px solid #ccc;border-radius:4px;padding:1rem;background:#f9f9f9">
+    <div style="font-size:.8rem;color:#666;text-transform:uppercase;letter-spacing:.05em">Itens Analisados</div>
+    <div style="font-size:2rem;font-weight:bold;margin-top:.25rem">{{ resumo.total_itens }}</div>
+  </div>
+
+  <div style="border:1px solid #ccc;border-radius:4px;padding:1rem;background:#edf7ed">
+    <div style="font-size:.8rem;color:#555;text-transform:uppercase;letter-spacing:.05em">Economia Potencial Total</div>
+    <div style="font-size:2rem;font-weight:bold;color:#228822;margin-top:.25rem">
+      R$ {{ resumo.economia_potencial_total|floatformat:2 }}
+    </div>
+  </div>
+
+  <div style="border:1px solid #ccc;border-radius:4px;padding:1rem;background:#edf7ed">
+    <div style="font-size:.8rem;color:#555;text-transform:uppercase;letter-spacing:.05em">Economia Média / Cotação</div>
+    <div style="font-size:2rem;font-weight:bold;color:#228822;margin-top:.25rem">
+      R$ {{ resumo.economia_media_por_cotacao|floatformat:2 }}
+    </div>
+  </div>
+
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Gráficos — linha 1: Bar (economia) + Horizontal bar (fornecedores) #}
+{# ------------------------------------------------------------------ #}
+{% if chart_economia.labels %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem">
+
+  <div style="border:1px solid #ddd;border-radius:4px;padding:1rem">
+    <h4 style="margin:0 0 .75rem">Economia Potencial por Cotação (R$)</h4>
+    <div style="position:relative;height:260px">
+      <canvas id="canvas-economia"></canvas>
+    </div>
+  </div>
+
+  <div style="border:1px solid #ddd;border-radius:4px;padding:1rem">
+    <h4 style="margin:0 0 .75rem">Ranking de Fornecedores — Score Médio</h4>
+    <div style="position:relative;height:260px">
+      <canvas id="canvas-fornecedores"></canvas>
+    </div>
+  </div>
+
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Gráficos — linha 2: Line (evolução acumulada) — largura total      #}
+{# ------------------------------------------------------------------ #}
+<div style="border:1px solid #ddd;border-radius:4px;padding:1rem;margin-bottom:2rem">
+  <h4 style="margin:0 0 .75rem">Evolução da Economia Acumulada (R$)</h4>
+  <div style="position:relative;height:220px">
+    <canvas id="canvas-evolucao"></canvas>
+  </div>
+</div>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+{# Tabela 1 — Ranking de fornecedores                                  #}
+{# ------------------------------------------------------------------ #}
+<h3>Ranking de Fornecedores por Eficiência</h3>
+<p style="color:#666;font-size:.9rem">Score médio calculado pelo motor financeiro (100 = melhor desembolso em cada cotação).</p>
+
+{% if ranking_fornecedores %}
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Fornecedor</th>
+      <th>Score Médio</th>
+      <th>Itens Avaliados</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for f in ranking_fornecedores %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ f.fornecedor__razao_social }}</td>
+      <td>
+        <span {% if forloop.first %}class="score-best"{% endif %}>
+          {{ f.media_score|floatformat:2 }}
+        </span>
+      </td>
+      <td>{{ f.total_itens }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p style="color:#888">Nenhuma cotação processada ainda. <a href="{% url 'compras:cotacao_lista' %}">Processar uma cotação.</a></p>
+{% endif %}
+
+<br>
+
+{# ------------------------------------------------------------------ #}
+{# Tabela 2 — Produtos com maior variação                              #}
+{# ------------------------------------------------------------------ #}
+<h3>Produtos com Maior Variação de Desembolso</h3>
+<p style="color:#666;font-size:.9rem">
+  Diferença entre o maior e menor desembolso total registrado entre fornecedores.
+  Alta variação = alto potencial de negociação.
+</p>
+
+{% if top_produtos %}
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Cód. ERP</th>
+      <th>Produto</th>
+      <th>Menor Desembolso</th>
+      <th>Maior Desembolso</th>
+      <th>Variação (R$)</th>
+      <th>Cotações</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in top_produtos %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ p.produto__codigo_erp }}</td>
+      <td>{{ p.produto__descricao }}</td>
+      <td>R$ {{ p.min_desembolso|floatformat:2 }}</td>
+      <td>R$ {{ p.max_desembolso|floatformat:2 }}</td>
+      <td style="font-weight:bold;color:#cc3300">R$ {{ p.variacao|floatformat:2 }}</td>
+      <td>{{ p.total_cotacoes }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p style="color:#888">Nenhum produto com múltiplos fornecedores comparados ainda.</p>
+{% endif %}
+
+{% endblock %}
+
+{# ------------------------------------------------------------------ #}
+{# Scripts — Chart.js via CDN + inicialização dos 3 gráficos           #}
+{# ------------------------------------------------------------------ #}
+{% block extra_js %}
+{% if chart_economia.labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // Lê dados serializados com json_script (protegido contra XSS por Django)
+  const dadosEconomia     = JSON.parse(document.getElementById("data-chart-economia").textContent);
+  const dadosFornecedores = JSON.parse(document.getElementById("data-chart-fornecedores").textContent);
+  const dadosEvolucao     = JSON.parse(document.getElementById("data-chart-evolucao").textContent);
+
+  // Paleta de cores consistente
+  const COR_VERDE      = "rgba(34, 136, 34, 0.75)";
+  const COR_VERDE_BRD  = "rgba(34, 136, 34, 1)";
+  const COR_AZUL       = "rgba(0, 102, 204, 0.75)";
+  const COR_AZUL_BRD   = "rgba(0, 102, 204, 1)";
+  const COR_LINHA      = "rgba(34, 136, 34, 1)";
+  const COR_AREA       = "rgba(34, 136, 34, 0.10)";
+
+  const OPTS_BASE = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+  };
+
+  // ----------------------------------------------------------------
+  // 1) Bar chart — Economia por Cotação
+  // ----------------------------------------------------------------
+  new Chart(document.getElementById("canvas-economia"), {
+    type: "bar",
+    data: {
+      labels: dadosEconomia.labels,
+      datasets: [{
+        label: "Economia Potencial (R$)",
+        data: dadosEconomia.values,
+        backgroundColor: COR_VERDE,
+        borderColor: COR_VERDE_BRD,
+        borderWidth: 1,
+        borderRadius: 3,
+      }],
+    },
+    options: {
+      ...OPTS_BASE,
+      plugins: {
+        ...OPTS_BASE.plugins,
+        tooltip: {
+          callbacks: {
+            label: ctx => "R$ " + ctx.parsed.y.toLocaleString("pt-BR", { minimumFractionDigits: 2 }),
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: v => "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2 }),
+          },
+        },
+      },
+    },
+  });
+
+  // ----------------------------------------------------------------
+  // 2) Horizontal bar — Ranking de fornecedores por score médio
+  // ----------------------------------------------------------------
+  new Chart(document.getElementById("canvas-fornecedores"), {
+    type: "bar",
+    data: {
+      labels: dadosFornecedores.labels,
+      datasets: [{
+        label: "Score Médio",
+        data: dadosFornecedores.values,
+        backgroundColor: COR_AZUL,
+        borderColor: COR_AZUL_BRD,
+        borderWidth: 1,
+        borderRadius: 3,
+      }],
+    },
+    options: {
+      ...OPTS_BASE,
+      indexAxis: "y",  // horizontal bar
+      plugins: {
+        ...OPTS_BASE.plugins,
+        tooltip: {
+          callbacks: {
+            label: ctx => "Score: " + ctx.parsed.x.toFixed(2),
+          },
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: 100,
+          ticks: { callback: v => v.toFixed(0) },
+        },
+      },
+    },
+  });
+
+  // ----------------------------------------------------------------
+  // 3) Line chart — Evolução da economia acumulada
+  // ----------------------------------------------------------------
+  new Chart(document.getElementById("canvas-evolucao"), {
+    type: "line",
+    data: {
+      labels: dadosEvolucao.labels,
+      datasets: [{
+        label: "Economia Acumulada (R$)",
+        data: dadosEvolucao.values,
+        borderColor: COR_LINHA,
+        backgroundColor: COR_AREA,
+        borderWidth: 2,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        fill: true,
+        tension: 0.3,
+      }],
+    },
+    options: {
+      ...OPTS_BASE,
+      plugins: {
+        ...OPTS_BASE.plugins,
+        tooltip: {
+          callbacks: {
+            label: ctx => "R$ " + ctx.parsed.y.toLocaleString("pt-BR", { minimumFractionDigits: 2 }),
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: v => "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2 }),
+          },
+        },
+      },
+    },
+  });
+
+})();
+</script>
+{% endif %}
+{% endblock %}

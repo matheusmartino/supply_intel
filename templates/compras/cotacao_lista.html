@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Cotações{% endblock %}
+{% block content %}
+<h2>Cotações — {{ request.user.empresa }}</h2>
+
+<a href="{% url 'compras:cotacao_nova' %}" class="btn">+ Nova Cotação</a>
+
+<br><br>
+
+{% if cotacoes %}
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Descrição</th>
+      <th>Data</th>
+      <th>Ações</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in cotacoes %}
+    <tr>
+      <td>{{ c.pk }}</td>
+      <td>{{ c.descricao }}</td>
+      <td>{{ c.data_cotacao }}</td>
+      <td><a href="{% url 'compras:cotacao_detalhe' pk=c.pk %}">Abrir</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Nenhuma cotação cadastrada.</p>
+{% endif %}
+{% endblock %}
