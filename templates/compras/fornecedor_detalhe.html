@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Fornecedor — {{ fornecedor.razao_social }}{% endblock %}
+
+{% block extra_head %}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="mb-0">{{ fornecedor.razao_social }}</h2>
+    <small class="text-muted">CNPJ: {{ fornecedor.cnpj }}</small>
+  </div>
+  <a href="{% url 'compras:cotacao_lista' %}" class="btn btn-outline-secondary btn-sm">
+    &larr; Voltar
+  </a>
+</div>
+
+{# ── Card dados cadastrais ────────────────────────────────────────────────── #}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">Dados do Fornecedor</div>
+  <div class="card-body">
+    <div class="row g-3">
+
+      <div class="col-md-3">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Razão Social</p>
+        <p class="fw-semibold mb-0">{{ fornecedor.razao_social }}</p>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">CNPJ</p>
+        <p class="fw-semibold mb-0 font-monospace">{{ fornecedor.cnpj }}</p>
+      </div>
+
+      <div class="col-md-1">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Estado</p>
+        <p class="fw-semibold mb-0">{{ fornecedor.estado_origem }}</p>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Regime Tributário</p>
+        <p class="fw-semibold mb-0">{{ fornecedor.get_regime_tributario_display }}</p>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Crédito Estimado</p>
+        <p class="fw-semibold mb-0 font-monospace">
+          {% if fornecedor.percentual_credito_estimado is not None %}
+            {{ fornecedor.percentual_credito_estimado|floatformat:4 }}
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="col-md-2">
+        <p class="text-muted small text-uppercase mb-1" style="letter-spacing:.05em">Imposto Seletivo</p>
+        <p class="fw-semibold mb-0">
+          {% if fornecedor.incidencia_seletivo %}
+            <span class="badge bg-warning text-dark">Incide</span>
+          {% else %}
+            <span class="badge bg-secondary">Não incide</span>
+          {% endif %}
+        </p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{# ── Card IET Histórico ───────────────────────────────────────────────────── #}
+<div class="card mb-4
+  {% if fornecedor.iet_historico is not None %}
+    {% if fornecedor.iet_historico >= 80 %}border-success
+    {% elif fornecedor.iet_historico >= 60 %}border-primary
+    {% else %}border-warning{% endif %}
+  {% endif %}">
+  <div class="card-header fw-semibold">
+    IET Histórico — Índice de Eficiência Tributária
+  </div>
+  <div class="card-body text-center py-4">
+
+    {% if fornecedor.iet_historico is not None %}
+
+    <p class="display-4 fw-bold mb-2
+      {% if fornecedor.iet_historico >= 80 %}text-success
+      {% elif fornecedor.iet_historico >= 60 %}text-primary
+      {% else %}text-warning{% endif %}">
+      {{ fornecedor.iet_historico|floatformat:1 }}
+    </p>
+
+    <div class="mb-2">
+      {% if fornecedor.iet_historico >= 80 %}
+        <span class="badge bg-success fs-6">Alta Eficiência</span>
+      {% elif fornecedor.iet_historico >= 60 %}
+        <span class="badge bg-primary fs-6">Eficiência Média</span>
+      {% else %}
+        <span class="badge bg-warning text-dark fs-6">Baixa Eficiência</span>
+      {% endif %}
+    </div>
+
+    <p class="text-muted small mb-0">
+      Média ponderada por CEE (Custo Econômico Efetivo) das últimas 10 cotações processadas.
+    </p>
+
+    {% else %}
+
+    <p class="text-muted py-2 mb-0">
+      Sem dados históricos — este fornecedor ainda não foi processado em nenhuma cotação.
+    </p>
+
+    {% endif %}
+
+  </div>
+</div>
+
+{% endblock %}

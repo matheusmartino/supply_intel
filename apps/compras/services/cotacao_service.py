@@ -1,6 +1,7 @@
 from decimal import Decimal
 
-from ..models import ItemCotacao, NCMBase
+from ..models import ItemCotacao, NCMBase, NCMEmpresa
+from .iet_service import IETService
 from .motor_financeiro import MotorFinanceiroMVP
 from .score_service import ScoreService
 
@@ -34,16 +35,34 @@ class CotacaoService:
 
         for item in itens:
             # --- 1) Buscar parâmetros do NCM ---
-            try:
-                ncm_base = NCMBase.objects.get(ncm=item.produto.ncm)
-                iva_medio = ncm_base.iva_medio
-                reducao_percentual = ncm_base.reducao_percentual
-                percentual_credito_medio = ncm_base.percentual_credito_medio
-            except NCMBase.DoesNotExist:
-                # NCM ainda não cadastrado: assume carga zero para não travar o fluxo
-                iva_medio = _NCM_FALLBACK["iva_medio"]
-                reducao_percentual = _NCM_FALLBACK["reducao_percentual"]
-                percentual_credito_medio = _NCM_FALLBACK["percentual_credito_medio"]
+            # Prioridade: NCMEmpresa (configuração do tenant) → NCMBase (global) → fallback zero
+            ncm_empresa = NCMEmpresa.objects.filter(
+                empresa=cotacao.empresa,
+                codigo=item.produto.ncm,
+                ativo=True,
+            ).first()
+
+            if ncm_empresa:
+                iva_medio          = ncm_empresa.iva_medio
+                reducao_percentual = ncm_empresa.reducao_iva
+                # percentual_credito_medio: NCMEmpresa não tem esse campo;
+                # busca no NCMBase como referência de mercado
+                try:
+                    percentual_credito_medio = NCMBase.objects.get(
+                        ncm=item.produto.ncm
+                    ).percentual_credito_medio
+                except NCMBase.DoesNotExist:
+                    percentual_credito_medio = _NCM_FALLBACK["percentual_credito_medio"]
+            else:
+                try:
+                    ncm_base = NCMBase.objects.get(ncm=item.produto.ncm)
+                    iva_medio                = ncm_base.iva_medio
+                    reducao_percentual       = ncm_base.reducao_percentual
+                    percentual_credito_medio = ncm_base.percentual_credito_medio
+                except NCMBase.DoesNotExist:
+                    iva_medio                = _NCM_FALLBACK["iva_medio"]
+                    reducao_percentual       = _NCM_FALLBACK["reducao_percentual"]
+                    percentual_credito_medio = _NCM_FALLBACK["percentual_credito_medio"]
 
             # --- 2) Determinar percentual de crédito ---
             # Prioridade: valor específico do fornecedor; fallback: média do NCM
@@ -74,16 +93,34 @@ class CotacaoService:
                 "desembolso_total",
             ])
 
+            # CEE = desembolso_unitario (Custo Econômico Efetivo — Fase 1)
+            # produto_id define o grupo de comparação para o Score Econômico (Fase 2)
             lista_para_score.append({
-                "item_id": item.pk,
-                "desembolso_total": resultado["desembolso_total"],
+                "item_id":    item.pk,
+                "produto_id": item.produto_id,
+                "cee":        resultado["desembolso_unitario"],
             })
 
-        # --- 5) Calcular scores relativos ---
-        lista_com_scores = ScoreService.calcular_scores(lista_para_score)
+        # --- 5) Calcular Score Econômico por produto (Modelo 2.0) ---
+        # Agrupa por produto_id; dentro de cada grupo, o menor CEE recebe 100.
+        lista_com_scores = ScoreService.calcular_score_economico(lista_para_score)
 
         # --- 6) Persistir scores ---
         for entrada in lista_com_scores:
             ItemCotacao.objects.filter(pk=entrada["item_id"]).update(
                 score=entrada["score"]
             )
+
+        # --- 7) Calcular IET por item ---
+        IETService.calcular_iet_cotacao(cotacao)
+
+        # --- 8) Atualizar IET histórico de cada fornecedor envolvido ---
+        # Recarrega itens para pegar scores e iet_item já persistidos
+        itens_atualizados = (
+            ItemCotacao.objects
+            .filter(cotacao=cotacao)
+            .select_related("fornecedor")
+        )
+        fornecedores_unicos = {item.fornecedor for item in itens_atualizados}
+        for forn in fornecedores_unicos:
+            IETService.atualizar_iet_historico(forn, cotacao.empresa)

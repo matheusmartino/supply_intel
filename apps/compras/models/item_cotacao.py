@@ -41,6 +41,9 @@ class ItemCotacao(models.Model):
     score = models.DecimalField(
         max_digits=7, decimal_places=4, null=True, blank=True
     )
+    iet_item = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True
+    )
 
     class Meta:
         verbose_name = "Item de Cotação"
