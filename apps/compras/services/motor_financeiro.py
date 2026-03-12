@@ -105,6 +105,15 @@ class MotorFinanceiroMVP:
         iva_efetivo = iva - reducao
 
         # Componentes econômicos formais (PB, TBE, CAE, INR, CEE)
+        """_summary_
+                PB  (Preço Base)
+                TBE (Tributo Bruto Estimado)
+                CAE (Crédito Aproveitável Estimado)
+                INR (Imposto Não Recuperável)
+                CEE (Custo Econômico Efetivo)
+        Returns:
+            _type_: _description_
+        """
         comp = MotorFinanceiroMVP._calcular_componentes_economicos(
             preco_base=p,
             iva_efetivo=iva_efetivo,
