@@ -1,17 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Cotação #{{ cotacao.pk }} — {{ cotacao.descricao }}{% endblock %}
 
-{# Bootstrap CSS carregado apenas nesta página (JS já vem do base.html) #}
-{% block extra_head %}
-<link rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-      crossorigin="anonymous">
-<style>
-  /* Preserva padding do wrapper herdado de base.html quando Bootstrap é carregado */
-  .container { padding-top: 1.5rem; padding-bottom: 3rem; }
-</style>
-{% endblock %}
+{% block extra_head %}{% endblock %}
 
 {% block content %}
 
@@ -56,7 +46,7 @@
         <p class="fw-bold fs-5 text-success mb-0">
           {{ consolidacao.fornecedor_vencedor.nome }}
         </p>
-        <small class="text-muted">Score médio:
+        <small class="text-muted">Score Ec. médio:
           {{ consolidacao.fornecedor_vencedor.score_medio|floatformat:1 }}
         </small>
       </div>
@@ -108,7 +98,7 @@
 <h5 class="mb-1 mt-2">Ranking Geral</h5>
 <p class="text-muted small mb-2">
   Classificação pelo total desembolsado considerando todos os itens desta cotação.
-  Score médio calculado sobre os itens processados (100 = melhor desembolso por produto).
+  Score Ec. médio calculado sobre os itens processados (100 = melhor CEE por produto).
 </p>
 
 <div class="table-responsive mb-4">
@@ -118,7 +108,8 @@
         <th style="width:2.5rem">#</th>
         <th>Fornecedor</th>
         <th class="text-end">Total Desembolso</th>
-        <th class="text-end">Score Médio</th>
+        <th class="text-end">Score Ec. Médio</th>
+        <th class="text-center">IET Médio</th>
         <th class="text-center">Vitórias</th>
       </tr>
     </thead>
@@ -127,7 +118,9 @@
       <tr {% if r.melhor %}class="table-success"{% endif %}>
         <td class="text-center fw-semibold text-muted">{{ forloop.counter }}</td>
         <td>
-          {{ r.nome }}
+          <a href="{% url 'compras:fornecedor_detalhe' pk=r.fornecedor_id %}" class="text-decoration-none">
+            {{ r.nome }}
+          </a>
           {% if r.melhor %}
           <span class="badge bg-success ms-1">Melhor da Cotação</span>
           {% endif %}
@@ -139,6 +132,16 @@
           <span {% if r.melhor %}class="fw-bold text-success"{% endif %}>
             {{ r.score_medio|floatformat:2 }}
           </span>
+        </td>
+        <td class="text-center">
+          {% if r.iet_medio is not None %}
+            {{ r.iet_medio|floatformat:1 }}
+            {% if r.melhor_iet %}
+            <span class="badge bg-info text-dark ms-1">Maior IET</span>
+            {% endif %}
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
         </td>
         <td class="text-center">
           {% if r.vitorias %}
@@ -174,7 +177,7 @@
         <th>Produto</th>
         <th class="text-end">Preço Base Total</th>
         <th class="text-end">Crédito Fiscal</th>
-        <th class="text-end">Imp. N. Rec.</th>
+        <th class="text-end">Imp. Ñ Recup.</th>
         <th class="text-end">Economia Total</th>
         <th class="text-end">Econ. Tributária</th>
         <th class="text-center">% Tributário</th>
@@ -354,7 +357,8 @@
                 <th class="text-end">Imp. N. Rec.</th>
                 <th class="text-end">Desemb. Unit.</th>
                 <th class="text-end">Desemb. Total</th>
-                <th class="text-center">Score</th>
+                <th class="text-center">Score Ec.</th>
+                <th class="text-center">IET</th>
               </tr>
             </thead>
             <tbody>
@@ -387,6 +391,13 @@
                   {% if item.score %}
                   <span class="{% if item.score == 100 %}fw-bold text-success{% endif %}">
                     {{ item.score|floatformat:1 }}
+                  </span>
+                  {% else %}—{% endif %}
+                </td>
+                <td class="text-center">
+                  {% if item.iet_item is not None %}
+                  <span class="{% if item.iet_item >= 80 %}text-success fw-bold{% elif item.iet_item >= 60 %}text-primary{% else %}text-muted{% endif %}">
+                    {{ item.iet_item|floatformat:1 }}
                   </span>
                   {% else %}—{% endif %}
                 </td>

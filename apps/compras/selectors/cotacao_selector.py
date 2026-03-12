@@ -246,11 +246,13 @@ class CotacaoSelector:
             economia_total += items_prod[-1].desembolso_total - items_prod[0].desembolso_total
             soma_piores += items_prod[-1].desembolso_total
 
-        # ── 3) Agrupar por fornecedor → total_desembolso + score_medio ────
+        # ── 3) Agrupar por fornecedor → total_desembolso + score_medio + iet ─
+        # iet_cee_pairs: lista de (iet_item, desembolso_unitario) para média ponderada por CEE
         por_fornecedor: dict = defaultdict(lambda: {
             "nome": "",
             "total_desembolso": Decimal("0"),
             "scores": [],
+            "iet_cee_pairs": [],
         })
         for item in itens:
             fid = item.fornecedor_id
@@ -258,24 +260,44 @@ class CotacaoSelector:
             por_fornecedor[fid]["total_desembolso"] += item.desembolso_total
             if item.score is not None:
                 por_fornecedor[fid]["scores"].append(item.score)
+            if item.iet_item is not None and item.desembolso_unitario is not None:
+                por_fornecedor[fid]["iet_cee_pairs"].append(
+                    (item.iet_item, item.desembolso_unitario)
+                )
 
         # ── 4) Construir ranking (total_desembolso crescente) ─────────────
         ranking = []
         for fid, dados in por_fornecedor.items():
             scores = dados["scores"]
             score_medio = sum(scores) / len(scores) if scores else Decimal("0")
+            pairs = dados["iet_cee_pairs"]
+            if pairs:
+                soma_iet_cee = sum(iet * cee for iet, cee in pairs)
+                soma_cee = sum(cee for _, cee in pairs)
+                iet_medio = soma_iet_cee / soma_cee if soma_cee > 0 else None
+            else:
+                iet_medio = None
             ranking.append({
+                "fornecedor_id": fid,
                 "nome": dados["nome"],
                 "total_desembolso": dados["total_desembolso"],
                 "score_medio": score_medio,
+                "iet_medio": iet_medio,
                 "vitorias": vitorias[fid],
                 "melhor": False,
+                "melhor_iet": False,
             })
 
         ranking.sort(key=lambda x: x["total_desembolso"])
 
         if ranking:
             ranking[0]["melhor"] = True
+
+        # Destacar fornecedor com maior IET médio
+        iet_validos = [(i, r["iet_medio"]) for i, r in enumerate(ranking) if r["iet_medio"] is not None]
+        if iet_validos:
+            melhor_iet_idx = max(iet_validos, key=lambda x: x[1])[0]
+            ranking[melhor_iet_idx]["melhor_iet"] = True
 
         # ── 5) Percentual de economia vs. comprar tudo do pior fornecedor ─
         economia_percentual = Decimal("0")
@@ -296,6 +318,39 @@ class CotacaoSelector:
             "ranking_fornecedores": ranking,
             "economia_total": economia_total,
             "economia_percentual": economia_percentual,
+        }
+
+    # ------------------------------------------------------------------
+    # Serialização de item individual
+    #
+    # Decisão arquitetural: get_resumo_cotacao é o único método que expõe
+    # objetos item a item ao template. Centralizar a extração de campos aqui
+    # garante que qualquer novo indicador calculado (score, iet_item, …) só
+    # precisa ser adicionado neste método para aparecer em toda a UI — sem
+    # risco de "campo esquecido entre camadas".
+    #
+    # get_consolidacao_geral e get_inteligencia_tributaria constroem dicts
+    # agregados com campos nomeados explicitamente, então não usam este helper.
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _serializar_item_cotacao(item) -> dict:
+        """
+        Retorna um dicionário com todos os campos relevantes de um ItemCotacao.
+        Substitui o repasse direto do objeto ORM ao template.
+        """
+        return {
+            "fornecedor":             item.fornecedor.razao_social,
+            "fornecedor_id":          item.fornecedor_id,
+            "preco_unitario":         item.preco_unitario,
+            "quantidade":             item.quantidade,
+            "iva_aplicado":           item.iva_aplicado,
+            "credito_estimado":       item.credito_estimado,
+            "imposto_nao_recuperavel": item.imposto_nao_recuperavel,
+            "desembolso_unitario":    item.desembolso_unitario,
+            "desembolso_total":       item.desembolso_total,
+            "score":                  item.score,
+            "iet_item":               item.iet_item,
         }
 
     # ------------------------------------------------------------------
@@ -365,7 +420,10 @@ class CotacaoSelector:
                 "produto": melhor_item.produto.descricao,
                 "codigo_erp": melhor_item.produto.codigo_erp,
                 "economia": economia_produto,
-                "itens": items_produto,   # já ordenados por desembolso asc
+                "itens": [
+                    CotacaoSelector._serializar_item_cotacao(i)
+                    for i in items_produto
+                ],
             })
 
         # Produtos com maior economia potencial aparecem primeiro

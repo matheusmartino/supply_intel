@@ -57,7 +57,7 @@
   </div>
 
   <div style="border:1px solid #ddd;border-radius:4px;padding:1rem">
-    <h4 style="margin:0 0 .75rem">Ranking de Fornecedores — Score Médio</h4>
+    <h4 style="margin:0 0 .75rem">Ranking de Fornecedores — Score Ec. Médio</h4>
     <div style="position:relative;height:260px">
       <canvas id="canvas-fornecedores"></canvas>
     </div>
@@ -80,7 +80,7 @@
 {# Tabela 1 — Ranking de fornecedores                                  #}
 {# ------------------------------------------------------------------ #}
 <h3>Ranking de Fornecedores por Eficiência</h3>
-<p style="color:#666;font-size:.9rem">Score médio calculado pelo motor financeiro (100 = melhor desembolso em cada cotação).</p>
+<p style="color:#666;font-size:.9rem">Score Econômico médio (100 = melhor CEE por produto em cada cotação).</p>
 
 {% if ranking_fornecedores %}
 <table>
@@ -88,7 +88,7 @@
     <tr>
       <th>#</th>
       <th>Fornecedor</th>
-      <th>Score Médio</th>
+      <th>Score Ec. Médio</th>
       <th>Itens Avaliados</th>
     </tr>
   </thead>
@@ -229,7 +229,7 @@
     data: {
       labels: dadosFornecedores.labels,
       datasets: [{
-        label: "Score Médio",
+        label: "Score Ec. Médio",
         data: dadosFornecedores.values,
         backgroundColor: COR_AZUL,
         borderColor: COR_AZUL_BRD,
@@ -244,7 +244,7 @@
         ...OPTS_BASE.plugins,
         tooltip: {
           callbacks: {
-            label: ctx => "Score: " + ctx.parsed.x.toFixed(2),
+            label: ctx => "Score Ec.: " + ctx.parsed.x.toFixed(2),
           },
         },
       },

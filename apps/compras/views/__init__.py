@@ -2,13 +2,24 @@ import io
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
-from ..forms import CotacaoForm, ItemCotacaoForm, UploadCotacaoForm
+from ..forms import (
+    CotacaoForm,
+    ItemCotacaoForm,
+    NCMEmpresaForm,
+    ParametrizacaoIETForm,
+    UploadCotacaoForm,
+    UploadNCMForm,
+)
+from ..models import Fornecedor, NCMEmpresa, ParametrizacaoIET
 from ..repositories import CotacaoRepository
 from ..selectors import CotacaoSelector
-from ..services import CotacaoService, PlanilhaImportService
+from ..services import CotacaoService, NCMImportService, PlanilhaImportService
 from .dashboard_views import dashboard_view  # noqa: F401  (re-exportado para urls.py)
+
+_SESSION_NCM_PREVIEW = "ncm_import_preview"
 
 
 def _empresa(request):
@@ -68,6 +79,7 @@ def cotacao_detalhe(request, pk):
     consolidacao = CotacaoSelector.get_consolidacao_geral(cotacao=cotacao, empresa=empresa)
     tributario = CotacaoSelector.get_inteligencia_tributaria(cotacao=cotacao, empresa=empresa)
     resumo = CotacaoSelector.get_resumo_cotacao(cotacao=cotacao, empresa=empresa)
+    
 
     return render(request, "compras/cotacao_detalhe.html", {
         "cotacao": cotacao,
@@ -140,6 +152,17 @@ def item_novo(request, cotacao_pk):
 # ---------------------------------------------------------------------------
 
 @login_required
+def fornecedor_detalhe(request, pk):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+    fornecedor = Fornecedor.objects.filter(pk=pk, empresa=empresa).first()
+    if fornecedor is None:
+        return render(request, "compras/sem_empresa.html", status=404)
+    return render(request, "compras/fornecedor_detalhe.html", {"fornecedor": fornecedor})
+
+
+@login_required
 def upload_cotacao(request):
     empresa = _empresa(request)
     if not empresa:
@@ -169,3 +192,152 @@ def upload_cotacao(request):
         "form": form,
         "resultado": resultado,
     })
+
+
+# ---------------------------------------------------------------------------
+# Parametrização IET
+# ---------------------------------------------------------------------------
+
+@login_required
+def parametrizacao_iet(request):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    param = ParametrizacaoIET.para_empresa(empresa)
+
+    if request.method == "POST":
+        form = ParametrizacaoIETForm(request.POST, instance=param)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Parametrização do IET salva com sucesso.")
+            return redirect("compras:parametrizacao_iet")
+    else:
+        form = ParametrizacaoIETForm(instance=param)
+
+    return render(request, "compras/parametrizacao_iet.html", {
+        "form": form,
+        "param": param,
+    })
+
+
+# ---------------------------------------------------------------------------
+# NCM da Empresa
+# ---------------------------------------------------------------------------
+
+@login_required
+def ncm_lista(request):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    ncms = NCMEmpresa.objects.filter(empresa=empresa)
+    return render(request, "compras/ncm_lista.html", {"ncms": ncms})
+
+
+@login_required
+def ncm_form(request, pk=None):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    instancia = None
+    if pk is not None:
+        instancia = NCMEmpresa.objects.filter(pk=pk, empresa=empresa).first()
+        if instancia is None:
+            return render(request, "compras/sem_empresa.html", status=404)
+
+    if request.method == "POST":
+        form = NCMEmpresaForm(request.POST, instance=instancia)
+        if form.is_valid():
+            ncm = form.save(commit=False)
+            ncm.empresa = empresa
+            ncm.save()
+            messages.success(request, "NCM salvo com sucesso.")
+            return redirect("compras:ncm_lista")
+    else:
+        form = NCMEmpresaForm(instance=instancia)
+
+    return render(request, "compras/ncm_form.html", {
+        "form": form,
+        "instancia": instancia,
+    })
+
+
+@login_required
+def ncm_inativar(request, pk):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    if request.method == "POST":
+        NCMEmpresa.objects.filter(pk=pk, empresa=empresa).update(ativo=False)
+        messages.success(request, "NCM inativado.")
+
+    return redirect("compras:ncm_lista")
+
+
+# ---------------------------------------------------------------------------
+# Importação de NCM via Excel
+# ---------------------------------------------------------------------------
+
+@login_required
+def ncm_modelo_download(request):
+    """Retorna o modelo .xlsx para download."""
+    conteudo = NCMImportService.gerar_modelo()
+    response = HttpResponse(
+        conteudo,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = 'attachment; filename="modelo_ncm.xlsx"'
+    return response
+
+
+@login_required
+def ncm_importar(request):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    if request.method == "POST":
+        form = UploadNCMForm(request.POST, request.FILES)
+        if form.is_valid():
+            resultado = NCMImportService.processar_planilha(form.cleaned_data["arquivo"])
+            request.session[_SESSION_NCM_PREVIEW] = resultado
+            return redirect("compras:ncm_importar_preview")
+    else:
+        form = UploadNCMForm()
+
+    return render(request, "compras/ncm_importar.html", {"form": form})
+
+
+@login_required
+def ncm_importar_preview(request):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    resultado = request.session.get(_SESSION_NCM_PREVIEW)
+    if not resultado:
+        return redirect("compras:ncm_importar")
+
+    return render(request, "compras/ncm_importar_preview.html", {"resultado": resultado})
+
+
+@login_required
+def ncm_importar_confirmar(request):
+    empresa = _empresa(request)
+    if not empresa:
+        return render(request, "compras/sem_empresa.html", status=403)
+
+    if request.method != "POST":
+        return redirect("compras:ncm_lista")
+
+    resultado = request.session.pop(_SESSION_NCM_PREVIEW, None)
+    if resultado and resultado.get("validas"):
+        count = NCMImportService.persistir(empresa, resultado["validas"])
+        messages.success(request, f"{count} NCM(s) importado(s) com sucesso.")
+    else:
+        messages.warning(request, "Nenhum dado válido encontrado para importar.")
+
+    return redirect("compras:ncm_lista")

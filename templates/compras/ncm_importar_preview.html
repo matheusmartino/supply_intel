@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Preview – Importação de NCMs{% endblock %}
+
+{% block extra_head %}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="mb-0">Preview da Importação</h2>
+    <small class="text-muted">Confira os dados antes de confirmar. Nenhum registro foi alterado ainda.</small>
+  </div>
+  <a href="{% url 'compras:ncm_importar' %}" class="btn btn-outline-secondary btn-sm">&larr; Novo Upload</a>
+</div>
+
+{# ── Resumo ───────────────────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card text-center py-3">
+      <div class="fs-2 fw-bold">{{ resultado.total }}</div>
+      <div class="text-muted small">Linhas lidas</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center py-3 border-success">
+      <div class="fs-2 fw-bold text-success">{{ resultado.validas|length }}</div>
+      <div class="text-muted small">Válidas para importar</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center py-3 {% if resultado.erros %}border-danger{% endif %}">
+      <div class="fs-2 fw-bold {% if resultado.erros %}text-danger{% endif %}">{{ resultado.erros|length }}</div>
+      <div class="text-muted small">Linhas com erro</div>
+    </div>
+  </div>
+</div>
+
+{# ── Erros ────────────────────────────────────────────────────────────────── #}
+{% if resultado.erros %}
+<div class="card border-danger mb-4">
+  <div class="card-header fw-semibold text-danger">Erros encontrados (não serão importados)</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="text-center" style="width:80px">Linha</th>
+          <th>Descrição do Erro</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for erro in resultado.erros %}
+        <tr>
+          <td class="text-center font-monospace">
+            {% if erro.linha > 0 %}{{ erro.linha }}{% else %}—{% endif %}
+          </td>
+          <td class="text-danger small">{{ erro.mensagem }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{# ── Dados válidos ────────────────────────────────────────────────────────── #}
+{% if resultado.validas %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">
+    Dados que serão importados
+    <span class="badge bg-success ms-2">{{ resultado.validas|length }} NCM(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Código NCM</th>
+          <th>Descrição</th>
+          <th class="text-end">IVA Médio</th>
+          <th class="text-end">Redução</th>
+          <th class="text-center">Seletivo</th>
+          <th class="text-center">ST</th>
+          <th class="text-center">Monof.</th>
+          <th class="text-center">Ativo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in resultado.validas %}
+        <tr>
+          <td class="font-monospace">{{ row.codigo }}</td>
+          <td>{{ row.descricao }}</td>
+          <td class="text-end font-monospace small">{{ row.iva_medio }}</td>
+          <td class="text-end font-monospace small">{{ row.reducao_iva }}</td>
+          <td class="text-center">
+            {% if row.incide_seletivo %}<span class="badge bg-warning text-dark">Sim</span>
+            {% else %}<span class="text-muted small">Não</span>{% endif %}
+          </td>
+          <td class="text-center">
+            {% if row.sujeito_st %}<span class="badge bg-info text-dark">Sim</span>
+            {% else %}<span class="text-muted small">Não</span>{% endif %}
+          </td>
+          <td class="text-center">
+            {% if row.monofasico %}<span class="badge bg-secondary">Sim</span>
+            {% else %}<span class="text-muted small">Não</span>{% endif %}
+          </td>
+          <td class="text-center">
+            {% if row.ativo %}<span class="badge bg-success">Ativo</span>
+            {% else %}<span class="badge bg-secondary">Inativo</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ── Ações ────────────────────────────────────────────────────────────────── #}
+<div class="d-flex gap-2 align-items-center">
+  <form method="post" action="{% url 'compras:ncm_importar_confirmar' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-success btn-sm">
+      Confirmar e Importar {{ resultado.validas|length }} NCM(s)
+    </button>
+  </form>
+  <a href="{% url 'compras:ncm_importar' %}" class="btn btn-outline-secondary btn-sm">Cancelar</a>
+</div>
+
+{% else %}
+<div class="alert alert-warning">
+  Nenhuma linha válida encontrada. Corrija os erros e faça um novo upload.
+</div>
+<a href="{% url 'compras:ncm_importar' %}" class="btn btn-outline-primary btn-sm">Novo Upload</a>
+{% endif %}
+
+{% endblock %}

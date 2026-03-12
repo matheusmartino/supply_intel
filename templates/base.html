@@ -1,89 +1,88 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Supply Intel{% endblock %}</title>
+
+  {# ── Bootstrap CSS (global) ────────────────────────────────────── #}
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+        crossorigin="anonymous">
+
+  {# ── Custom theme (overrides Bootstrap) ────────────────────────── #}
+  <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
+    /* ── Fallback styles for non-Bootstrap templates ──────────────── */
     body {
-      font-family: sans-serif;
-      background: #f4f6f8;
+      background: #f8f9fb;
       margin: 0;
       padding: 0;
     }
 
     .container {
-      max-width: 960px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 1.5rem 1rem 3rem;
     }
 
-    /* ── Tabelas ────────────────────────────────────────────────────── */
+    /* Bare table fallback (non-Bootstrap pages) */
     table { border-collapse: collapse; width: 100%; background: #fff; }
-    th, td { border: 1px solid #dde1e7; padding: .5rem .75rem; text-align: left; }
-    th { background: #f0f0f0; font-size: .875rem; color: #444; }
+    th, td { border: 1px solid #e5e7eb; padding: .5rem .75rem; text-align: left; }
+    th { background: #f9fafb; font-size: .75rem; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 
-    /* ── Botões ─────────────────────────────────────────────────────── */
-    .btn {
-      display: inline-block;
-      padding: .4rem .9rem;
-      background: #0066cc;
-      color: #fff;
-      text-decoration: none;
-      border: none;
-      cursor: pointer;
-      border-radius: 3px;
-      font-size: .875rem;
-    }
-    .btn-danger  { background: #cc3300; }
-    .btn-success { background: #228822; }
-    .btn:hover   { opacity: .88; }
-
-    /* ── Formulários ────────────────────────────────────────────────── */
+    /* Bare form fallback (non-Bootstrap pages) */
     label { display: block; margin-top: .75rem; font-weight: 600; font-size: .875rem; }
-    input, select { padding: .4rem .6rem; width: 100%; border: 1px solid #ccc; border-radius: 3px; font-size: .9rem; }
+    input, select { padding: .4rem .6rem; width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; font-size: .9rem; }
+    input:focus, select:focus { outline: none; border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0,102,204,.12); }
 
-    /* ── Mensagens flash ────────────────────────────────────────────── */
+    /* ── Flash messages ───────────────────────────────────────────── */
     .messages { list-style: none; padding: 0; margin: 0 0 1rem; }
     .messages li {
       padding: .5rem .75rem;
       margin-bottom: .4rem;
-      background: #dff0d8;
-      border: 1px solid #b2d8a8;
-      border-radius: 3px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
       font-size: .875rem;
+      color: #166534;
     }
-    .messages li.error { background: #f8d7da; border-color: #f5c2c7; color: #842029; }
+    .messages li.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 
-    /* ── Score ──────────────────────────────────────────────────────── */
-    .score-best { font-weight: bold; color: #228822; }
+    /* ── Score indicator ──────────────────────────────────────────── */
+    .score-best { font-weight: bold; color: #16a34a; }
 
-    /* ── Navbar ─────────────────────────────────────────────────────── */
+    /* ── Navbar ───────────────────────────────────────────────────── */
     .navbar {
       background: #fff;
-      border-bottom: 1px solid #dde1e7;
-      padding: 0 1rem;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0 1.25rem;
       position: sticky;
       top: 0;
       z-index: 100;
+      box-shadow: 0 1px 6px rgba(0,0,0,.05);
     }
     .navbar-inner {
-      max-width: 960px;
+      max-width: 1200px;
       margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 52px;
+      height: 54px;
       gap: .75rem;
     }
     .navbar-brand {
       font-weight: 700;
-      font-size: 1rem;
+      font-size: 1.05rem;
       color: #0066cc;
       text-decoration: none;
       white-space: nowrap;
+      letter-spacing: -.02em;
     }
     .navbar-links {
       display: flex;
@@ -94,8 +93,9 @@
     }
     .navbar-links a {
       text-decoration: none;
-      color: #444;
+      color: #6b7280;
       font-size: .875rem;
+      font-weight: 500;
     }
     .navbar-links a:hover { color: #0066cc; }
     .navbar-right {
@@ -103,21 +103,58 @@
       align-items: center;
       gap: 1rem;
       font-size: .8rem;
-      color: #666;
+      color: #6b7280;
       white-space: nowrap;
     }
-    .navbar-empresa { font-weight: 600; color: #333; }
+    .navbar-empresa { font-weight: 600; color: #111827; font-size: .825rem; }
     .btn-logout {
       background: none;
-      border: 1px solid #ccc;
-      border-radius: 3px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
       padding: .3rem .65rem;
       cursor: pointer;
       font-size: .8rem;
-      color: #555;
+      color: #6b7280;
+      transition: background .15s;
     }
-    .btn-logout:hover { background: #f0f0f0; border-color: #aaa; }
+    .btn-logout:hover { background: #f3f4f6; border-color: #9ca3af; }
+
+    /* ── Dropdown menu ────────────────────────────────────────────── */
+    .nav-dropdown { position: relative; }
+    .nav-dropdown-toggle {
+      display: flex;
+      align-items: center;
+      gap: .25rem;
+      cursor: default;
+    }
+    .nav-dropdown-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      min-width: 210px;
+      z-index: 200;
+      box-shadow: 0 8px 24px rgba(0,0,0,.09);
+      padding: .25rem;
+    }
+    .nav-dropdown:hover .nav-dropdown-menu { display: block; }
+    .nav-dropdown-menu a {
+      display: block;
+      padding: .5rem .85rem;
+      text-decoration: none;
+      color: #6b7280;
+      font-size: .875rem;
+      white-space: nowrap;
+      border-radius: 6px;
+      margin: .1rem .15rem;
+    }
+    .nav-dropdown-menu a:hover { background: #eff6ff; color: #0066cc; }
+    .nav-dropdown-menu hr { margin: .25rem 0; border-color: #e5e7eb; }
   </style>
+
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -131,6 +168,13 @@
       <a href="{% url 'compras:dashboard' %}">Dashboard</a>
       <a href="{% url 'compras:cotacao_lista' %}">Cotações</a>
       <a href="{% url 'compras:upload_cotacao' %}">Upload em Lote</a>
+      <div class="nav-dropdown">
+        <a href="#" class="nav-dropdown-toggle">Inteligência Tributária ▾</a>
+        <div class="nav-dropdown-menu">
+          <a href="{% url 'compras:parametrizacao_iet' %}">Parametrização IET</a>
+          <a href="{% url 'compras:ncm_lista' %}">NCMs da Empresa</a>
+        </div>
+      </div>
     </nav>
 
     <div class="navbar-right">
@@ -160,7 +204,7 @@
 </div>
 
 {% block extra_js %}{% endblock %}
-</body>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
 </html>

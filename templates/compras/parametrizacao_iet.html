@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Parametrização IET{% endblock %}
+
+{% block extra_head %}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="mb-0">Parametrização IET</h2>
+    <small class="text-muted">
+      Pesos e fatores de regime para o Índice de Eficiência Tributária.
+      {% if param.atualizado_em %}
+        Última atualização: {{ param.atualizado_em|date:"d/m/Y H:i" }}
+      {% endif %}
+    </small>
+  </div>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div class="alert alert-success alert-dismissible fade show py-2" role="alert">
+  {{ msg }}
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endfor %}
+{% endif %}
+
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+  <div class="alert alert-danger py-2">
+    {% for erro in form.non_field_errors %}{{ erro }}{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ── Pesos dos componentes ─────────────────────────────────────────────── #}
+  <div class="card mb-4">
+    <div class="card-header fw-semibold">
+      Pesos dos Componentes
+      <span class="text-muted fw-normal small ms-2">— soma deve ser exatamente 1,0000</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Crédito Fiscal
+          </label>
+          <input type="number" step="0.0001" min="0" max="1"
+                 name="peso_credito" value="{{ form.peso_credito.value }}"
+                 class="form-control form-control-sm {% if form.peso_credito.errors %}is-invalid{% endif %}">
+          <div class="form-text text-muted">Score de aproveitamento de crédito</div>
+          {% for e in form.peso_credito.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Custo Relativo
+          </label>
+          <input type="number" step="0.0001" min="0" max="1"
+                 name="peso_custo" value="{{ form.peso_custo.value }}"
+                 class="form-control form-control-sm {% if form.peso_custo.errors %}is-invalid{% endif %}">
+          <div class="form-text text-muted">Desembolso vs. melhor fornecedor</div>
+          {% for e in form.peso_custo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Imposto Seletivo
+          </label>
+          <input type="number" step="0.0001" min="0" max="1"
+                 name="peso_seletivo" value="{{ form.peso_seletivo.value }}"
+                 class="form-control form-control-sm {% if form.peso_seletivo.errors %}is-invalid{% endif %}">
+          <div class="form-text text-muted">Penalidade por incidência de seletivo</div>
+          {% for e in form.peso_seletivo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Regime Tributário
+          </label>
+          <input type="number" step="0.0001" min="0" max="1"
+                 name="peso_regime" value="{{ form.peso_regime.value }}"
+                 class="form-control form-control-sm {% if form.peso_regime.errors %}is-invalid{% endif %}">
+          <div class="form-text text-muted">Fator de regime do fornecedor</div>
+          {% for e in form.peso_regime.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  {# ── Fatores de regime ─────────────────────────────────────────────────── #}
+  <div class="card mb-4">
+    <div class="card-header fw-semibold">
+      Fatores de Regime Tributário
+      <span class="text-muted fw-normal small ms-2">— 0,00 a 1,00 (1,00 = máxima eficiência)</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Lucro Real
+          </label>
+          <input type="number" step="0.01" min="0" max="1"
+                 name="fator_lucro_real" value="{{ form.fator_lucro_real.value }}"
+                 class="form-control form-control-sm {% if form.fator_lucro_real.errors %}is-invalid{% endif %}">
+          {% for e in form.fator_lucro_real.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Lucro Presumido
+          </label>
+          <input type="number" step="0.01" min="0" max="1"
+                 name="fator_lucro_presumido" value="{{ form.fator_lucro_presumido.value }}"
+                 class="form-control form-control-sm {% if form.fator_lucro_presumido.errors %}is-invalid{% endif %}">
+          {% for e in form.fator_lucro_presumido.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            Simples Nacional
+          </label>
+          <input type="number" step="0.01" min="0" max="1"
+                 name="fator_simples" value="{{ form.fator_simples.value }}"
+                 class="form-control form-control-sm {% if form.fator_simples.errors %}is-invalid{% endif %}">
+          {% for e in form.fator_simples.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small text-uppercase" style="letter-spacing:.04em">
+            MEI
+          </label>
+          <input type="number" step="0.01" min="0" max="1"
+                 name="fator_mei" value="{{ form.fator_mei.value }}"
+                 class="form-control form-control-sm {% if form.fator_mei.errors %}is-invalid{% endif %}">
+          {% for e in form.fator_mei.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary btn-sm">Salvar Parametrização</button>
+    <a href="{% url 'compras:dashboard' %}" class="btn btn-outline-secondary btn-sm">&larr; Voltar ao Dashboard</a>
+  </div>
+
+</form>
+
+{% endblock %}

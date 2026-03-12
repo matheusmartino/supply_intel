@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Importar NCMs{% endblock %}
+
+{% block extra_head %}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="mb-0">Importar NCMs via Excel</h2>
+    <small class="text-muted">Importe em lote os NCMs parametrizados da sua empresa.</small>
+  </div>
+  <a href="{% url 'compras:ncm_lista' %}" class="btn btn-outline-secondary btn-sm">&larr; Voltar</a>
+</div>
+
+<div class="row g-4">
+
+  {# ── Instruções ──────────────────────────────────────────────────────────── #}
+  <div class="col-md-5">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Instruções</div>
+      <div class="card-body">
+        <ol class="ps-3 mb-3 small">
+          <li>Baixe o modelo Excel com as colunas pré-formatadas.</li>
+          <li>Preencha uma linha por NCM — não altere o cabeçalho.</li>
+          <li>Faça o upload e confira o preview antes de confirmar.</li>
+          <li>Registros já existentes serão <strong>atualizados</strong>; novos serão criados.</li>
+        </ol>
+
+        <p class="fw-semibold small mb-1">Colunas obrigatórias:</p>
+        <table class="table table-sm table-bordered small mb-3">
+          <thead class="table-light">
+            <tr><th>Coluna</th><th>Descrição</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="font-monospace">codigo_ncm</td><td>8 dígitos numéricos (ex.: 39020000)</td></tr>
+            <tr><td class="font-monospace">descricao</td><td>Texto livre obrigatório</td></tr>
+            <tr><td class="font-monospace">iva_medio</td><td>Decimal ≥ 0 (ex.: 0.2700)</td></tr>
+            <tr><td class="font-monospace">reducao_iva</td><td>Decimal ≤ iva_medio (0 se ausente)</td></tr>
+            <tr><td class="font-monospace">incide_seletivo</td><td>TRUE / FALSE</td></tr>
+            <tr><td class="font-monospace">sujeito_st</td><td>TRUE / FALSE</td></tr>
+            <tr><td class="font-monospace">monofasico</td><td>TRUE / FALSE</td></tr>
+            <tr><td class="font-monospace">ativo</td><td>TRUE / FALSE (padrão TRUE)</td></tr>
+          </tbody>
+        </table>
+
+        <a href="{% url 'compras:ncm_modelo_download' %}"
+           class="btn btn-outline-success btn-sm w-100">
+          &#8595; Baixar Modelo Excel
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Formulário de upload ─────────────────────────────────────────────────── #}
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header fw-semibold">Upload da Planilha</div>
+      <div class="card-body">
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2">
+          {% for erro in form.non_field_errors %}{{ erro }}{% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">{{ form.arquivo.label }}</label>
+            <input type="file" name="arquivo" accept=".xlsx"
+                   class="form-control form-control-sm {% if form.arquivo.errors %}is-invalid{% endif %}">
+            <div class="form-text text-muted">{{ form.arquivo.help_text }}</div>
+            {% for e in form.arquivo.errors %}
+            <div class="invalid-feedback d-block">{{ e }}</div>
+            {% endfor %}
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm">Validar e Pré-visualizar</button>
+            <a href="{% url 'compras:ncm_lista' %}" class="btn btn-outline-secondary btn-sm">Cancelar</a>
+          </div>
+        </form>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}NCMs da Empresa{% endblock %}
+
+{% block extra_head %}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="mb-0">NCMs da Empresa</h2>
+    <small class="text-muted">
+      Parametrização tributária por NCM. Sobrepõe a tabela global NCMBase no processamento das cotações.
+    </small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'compras:ncm_importar' %}" class="btn btn-outline-primary btn-sm">&#8679; Importar Excel</a>
+    <a href="{% url 'compras:ncm_novo' %}" class="btn btn-primary btn-sm">+ Novo NCM</a>
+  </div>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div class="alert alert-success alert-dismissible fade show py-2" role="alert">
+  {{ msg }}
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endfor %}
+{% endif %}
+
+{% if ncms %}
+<div class="table-responsive">
+  <table class="table table-bordered table-hover table-sm align-middle">
+    <thead class="table-light">
+      <tr>
+        <th>Código NCM</th>
+        <th>Descrição</th>
+        <th class="text-end">IVA Médio</th>
+        <th class="text-end">Redução IVA</th>
+        <th class="text-center">Seletivo</th>
+        <th class="text-center">ST</th>
+        <th class="text-center">Monofásico</th>
+        <th class="text-center">Status</th>
+        <th class="text-center">Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ncm in ncms %}
+      <tr {% if not ncm.ativo %}class="text-muted"{% endif %}>
+        <td class="font-monospace">{{ ncm.codigo }}</td>
+        <td>{{ ncm.descricao }}</td>
+        <td class="text-end font-monospace small">{{ ncm.iva_medio|floatformat:4 }}</td>
+        <td class="text-end font-monospace small">
+          {% if ncm.reducao_iva %}{{ ncm.reducao_iva|floatformat:4 }}{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td class="text-center">
+          {% if ncm.incide_seletivo %}<span class="badge bg-warning text-dark">Sim</span>{% else %}<span class="text-muted small">Não</span>{% endif %}
+        </td>
+        <td class="text-center">
+          {% if ncm.sujeito_st %}<span class="badge bg-info text-dark">Sim</span>{% else %}<span class="text-muted small">Não</span>{% endif %}
+        </td>
+        <td class="text-center">
+          {% if ncm.monofasico %}<span class="badge bg-secondary">Sim</span>{% else %}<span class="text-muted small">Não</span>{% endif %}
+        </td>
+        <td class="text-center">
+          {% if ncm.ativo %}
+            <span class="badge bg-success">Ativo</span>
+          {% else %}
+            <span class="badge bg-secondary">Inativo</span>
+          {% endif %}
+        </td>
+        <td class="text-center">
+          <a href="{% url 'compras:ncm_editar' pk=ncm.pk %}" class="btn btn-outline-primary btn-sm py-0">Editar</a>
+          {% if ncm.ativo %}
+          <form method="post" action="{% url 'compras:ncm_inativar' pk=ncm.pk %}"
+                style="display:inline"
+                onsubmit="return confirm('Inativar este NCM?')">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm py-0">Inativar</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+  Nenhum NCM cadastrado. Use o botão <strong>+ Novo NCM</strong> para começar.
+  <br><small class="text-muted mt-1 d-block">
+    Sem NCMs cadastrados aqui, o sistema usa a tabela global (NCMBase).
+  </small>
+</div>
+{% endif %}
+
+{% endblock %}
