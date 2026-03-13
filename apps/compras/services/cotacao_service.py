@@ -2,8 +2,9 @@ from decimal import Decimal
 
 from ..models import ItemCotacao, NCMBase, NCMEmpresa
 from .iet_service import IETService
-from .motor_financeiro import MotorFinanceiroMVP
 from .score_service import ScoreService
+from apps.tax_engine.contexto_factory import ContextoTributarioFactory, DadosNCM
+from apps.tax_engine.motor_tributario import MotorTributario
 
 # Fallback usado quando o NCM do produto não existe na tabela NCMBase
 _NCM_FALLBACK = {
@@ -12,15 +13,19 @@ _NCM_FALLBACK = {
     "percentual_credito_medio": Decimal("0"),
 }
 
+_motor = MotorTributario()
+
 
 class CotacaoService:
     """
     Orquestra o processamento de uma cotação:
       1. Busca todos os itens da cotação
-      2. Para cada item, chama o MotorFinanceiroMVP com os dados do NCM e do fornecedor
-      3. Persiste os campos calculados
-      4. Aplica o ScoreService sobre os desembolsos totais
-      5. Persiste os scores
+      2. Para cada item, resolve NCM → monta ContextoTributario via factory
+         → executa MotorTributario → persiste ResultadoTributario
+      3. Aplica o ScoreService sobre os desembolsos
+      4. Persiste os scores
+      5. Calcula e persiste IET por item
+      6. Atualiza IET histórico dos fornecedores
     """
 
     @staticmethod
@@ -28,13 +33,13 @@ class CotacaoService:
         itens = (
             ItemCotacao.objects
             .filter(cotacao=cotacao)
-            .select_related("produto", "fornecedor")
+            .select_related("produto", "fornecedor", "cotacao__empresa")
         )
 
         lista_para_score = []
 
         for item in itens:
-            # --- 1) Buscar parâmetros do NCM ---
+            # --- 1) Resolver parâmetros do NCM ---
             # Prioridade: NCMEmpresa (configuração do tenant) → NCMBase (global) → fallback zero
             ncm_empresa = NCMEmpresa.objects.filter(
                 empresa=cotacao.empresa,
@@ -64,27 +69,23 @@ class CotacaoService:
                     reducao_percentual       = _NCM_FALLBACK["reducao_percentual"]
                     percentual_credito_medio = _NCM_FALLBACK["percentual_credito_medio"]
 
-            # --- 2) Determinar percentual de crédito ---
-            # Prioridade: valor específico do fornecedor; fallback: média do NCM
-            percentual_credito = item.fornecedor.percentual_credito_estimado
-            if percentual_credito is None:
-                percentual_credito = percentual_credito_medio
-
-            # --- 3) Chamar o motor financeiro puro ---
-            resultado = MotorFinanceiroMVP.calcular(
-                preco_unitario=item.preco_unitario,
-                quantidade=item.quantidade,
+            # --- 2) Montar ContextoTributario via factory ---
+            ncm_dados = DadosNCM(
                 iva_medio=iva_medio,
                 reducao_percentual=reducao_percentual,
-                percentual_credito=percentual_credito,
+                percentual_credito_medio=percentual_credito_medio,
             )
+            contexto = ContextoTributarioFactory.criar_de_item_cotacao(item, ncm_dados)
 
-            # --- 4) Persistir campos calculados (score ainda vazio) ---
-            item.iva_aplicado = resultado["iva_efetivo"]
-            item.credito_estimado = resultado["credito_estimado"]
-            item.imposto_nao_recuperavel = resultado["imposto_nao_recuperavel"]
-            item.desembolso_unitario = resultado["desembolso_unitario"]
-            item.desembolso_total = resultado["desembolso_total"]
+            # --- 3) Executar motor tributário ---
+            resultado = _motor.calcular(contexto)
+
+            # --- 4) Persistir campos calculados (score e iet ainda vazios) ---
+            item.iva_aplicado            = resultado.iva_efetivo
+            item.credito_estimado        = resultado.credito_estimado
+            item.imposto_nao_recuperavel = resultado.imposto_nao_recuperavel
+            item.desembolso_unitario     = resultado.desembolso_unitario
+            item.desembolso_total        = resultado.desembolso_total
             item.save(update_fields=[
                 "iva_aplicado",
                 "credito_estimado",
@@ -93,12 +94,12 @@ class CotacaoService:
                 "desembolso_total",
             ])
 
-            # CEE = desembolso_unitario (Custo Econômico Efetivo — Fase 1)
-            # produto_id define o grupo de comparação para o Score Econômico (Fase 2)
+            # CEE = desembolso_unitario (Custo Econômico Efetivo)
+            # produto_id define o grupo de comparação para o Score Econômico
             lista_para_score.append({
                 "item_id":    item.pk,
                 "produto_id": item.produto_id,
-                "cee":        resultado["desembolso_unitario"],
+                "cee":        resultado.desembolso_unitario,
             })
 
         # --- 5) Calcular Score Econômico por produto (Modelo 2.0) ---
